@@ -1,0 +1,242 @@
+<div class="search-container">
+  <!-- Header - Clean and minimal -->
+  <header class="header">
+    <div class="header-content">
+      <div class="logo-container">
+        <img src="assets/logo.png" alt="Gossip Search" class="logo" />
+      </div>
+
+      <!-- Stats -->
+      <div class="stats" *ngIf="stats">
+        <span class="stat-item">
+          <span class="stat-label">Articles:</span>
+          <span class="stat-value">{{ stats.total_articles }}</span>
+        </span>
+        <span class="stat-divider">•</span>
+        <span class="stat-item">
+          <span class="stat-label">Vectors:</span>
+          <span class="stat-value">{{ stats.vector_count }}</span>
+        </span>
+        <button class="refresh-btn" (click)="triggerFetch()" title="Fetch latest articles">
+          ↻
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Search Section - Hero style -->
+  <div class="search-section" *ngIf="!hasSearched">
+    <h1 class="hero-title">
+      World's best search<br>
+      <span class="italic">for Celebrity News</span>
+    </h1>
+    <p class="hero-subtitle">
+      Power your gossip curiosity with the world's most accurate semantic search and access to fresh, premium celebrity content.
+    </p>
+
+    <div class="search-box">
+      <input
+        type="text"
+        [(ngModel)]="query"
+        (keyup.enter)="onSearch()"
+        placeholder="Search for celebrity news, relationships, movies..."
+        class="search-input"
+        [disabled]="isLoading"
+      />
+      <button
+        class="search-button"
+        (click)="onSearch()"
+        [disabled]="!query.trim() || isLoading"
+      >
+        <span *ngIf="!isLoading">Get Started For Free</span>
+        <span *ngIf="isLoading" class="loading-spinner">⟳</span>
+      </button>
+    </div>
+
+    <!-- Search Type Selector -->
+    <div class="search-types">
+      <button
+        class="type-btn"
+        [class.active]="searchType === 'hybrid'"
+        (click)="onSearchTypeChange('hybrid')"
+      >
+        Hybrid
+      </button>
+      <button
+        class="type-btn"
+        [class.active]="searchType === 'semantic'"
+        (click)="onSearchTypeChange('semantic')"
+      >
+        Semantic
+      </button>
+      <button
+        class="type-btn"
+        [class.active]="searchType === 'keyword'"
+        (click)="onSearchTypeChange('keyword')"
+      >
+        Keyword
+      </button>
+    </div>
+  </div>
+
+  <!-- Compact search when results are showing -->
+  <div class="search-section" *ngIf="hasSearched" style="padding: 3rem 2rem 2rem 2rem;">
+    <div class="search-box">
+      <input
+        type="text"
+        [(ngModel)]="query"
+        (keyup.enter)="onSearch()"
+        placeholder="Search for celebrity news, relationships, movies..."
+        class="search-input"
+        [disabled]="isLoading"
+      />
+      <button
+        class="search-button"
+        (click)="onSearch()"
+        [disabled]="!query.trim() || isLoading"
+      >
+        <span *ngIf="!isLoading">Search</span>
+        <span *ngIf="isLoading" class="loading-spinner">⟳</span>
+      </button>
+    </div>
+
+    <!-- Search Type Selector -->
+    <div class="search-types">
+      <button
+        class="type-btn"
+        [class.active]="searchType === 'hybrid'"
+        (click)="onSearchTypeChange('hybrid')"
+      >
+        Hybrid
+      </button>
+      <button
+        class="type-btn"
+        [class.active]="searchType === 'semantic'"
+        (click)="onSearchTypeChange('semantic')"
+      >
+        Semantic
+      </button>
+      <button
+        class="type-btn"
+        [class.active]="searchType === 'keyword'"
+        (click)="onSearchTypeChange('keyword')"
+      >
+        Keyword
+      </button>
+    </div>
+
+    <!-- Cached indicator -->
+    <div class="cached-indicator" *ngIf="isCached">
+      Results from cache
+    </div>
+  </div>
+
+  <!-- Error Message -->
+  <div class="error-message" *ngIf="errorMessage">
+    {{ errorMessage }}
+  </div>
+
+  <!-- Results Section -->
+  <div class="results-section" *ngIf="hasSearched">
+    <!-- Loading State -->
+    <div class="loading-state" *ngIf="isLoading">
+      <div class="spinner"></div>
+      <p>Searching...</p>
+    </div>
+
+    <!-- No Results -->
+    <div class="no-results" *ngIf="!isLoading && results.length === 0 && !errorMessage">
+      <h3>No results found</h3>
+      <p>Try a different search term or search type</p>
+    </div>
+
+    <!-- Results Grid -->
+    <div class="results-grid" *ngIf="!isLoading && results.length > 0">
+      <div class="results-header" style="grid-column: 1 / -1;">
+        <h2>Found {{ results.length }} results</h2>
+      </div>
+
+      <div class="article-card" *ngFor="let article of results; let i = index">
+        <div class="card-header">
+          <div class="card-meta">
+            <span [class]="getSourceBadgeClass(article.source)">
+              {{ article.source.toUpperCase() }}
+            </span>
+            <span class="card-date">{{ formatDate(article.published || article.created_at) }}</span>
+          </div>
+          <div class="card-score" [title]="getScoreLabel(article)">
+            <span class="score-value">{{ (getScore(article) * 100).toFixed(0) }}%</span>
+          </div>
+        </div>
+
+        <h3 class="card-title">
+          <a [href]="article.url" target="_blank" rel="noopener noreferrer">
+            {{ article.title }}
+          </a>
+        </h3>
+
+        <p class="card-content">{{ truncateContent(article.content) }}</p>
+
+        <div class="card-footer">
+          <div class="card-tags">
+            <span class="tag" *ngIf="article.category">{{ article.category }}</span>
+            <span class="tag" *ngIf="article.author">{{ article.author }}</span>
+          </div>
+          <div class="card-actions">
+            <button
+              class="summarize-btn"
+              (click)="summarizeArticle(article)"
+              [disabled]="getSummary(article.id)?.loading"
+            >
+              <span *ngIf="!getSummary(article.id)?.loading">Summarize with Linkup</span>
+              <span *ngIf="getSummary(article.id)?.loading" class="loading-spinner">⟳</span>
+            </button>
+            <a [href]="article.url" target="_blank" rel="noopener noreferrer" class="read-more">
+              Read more →
+            </a>
+          </div>
+        </div>
+
+        <div class="card-summary" *ngIf="hasSummary(article.id)">
+          <div class="summary-content" *ngIf="getSummary(article.id)?.text && !getSummary(article.id)?.error">
+            <div class="summary-header">
+              <span class="summary-label">Summary by Linkup</span>
+              <button class="close-summary" (click)="closeSummary(article.id)" title="Close summary">
+                ×
+              </button>
+            </div>
+            <p class="summary-text">{{ getSummary(article.id)?.text }}</p>
+          </div>
+          <div class="summary-error" *ngIf="getSummary(article.id)?.error">
+            <button class="close-summary" (click)="closeSummary(article.id)" title="Close">
+              ×
+            </button>
+            {{ getSummary(article.id)?.error }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="footer-divider"></div>
+    <div class="footer-content">
+      <p class="footer-text">
+        Created by Krishna Kompalli for a Linkup Assignment
+      </p>
+      <div class="footer-links">
+        <a href="https://github.com/thekompalli" target="_blank" rel="noopener noreferrer" class="footer-link">
+          GitHub
+        </a>
+        <a href="https://www.linkedin.com/in/krishna-kompalli/" target="_blank" rel="noopener noreferrer" class="footer-link">
+          LinkedIn
+        </a>
+        <a href="https://thekompalli.com" target="_blank" rel="noopener noreferrer" class="footer-link">
+          Website
+        </a>
+      </div>
+      <h2 class="footer-signature">KRISHNA KOMPALLI</h2>
+    </div>
+  </footer>
+</div>

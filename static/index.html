@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gossip Semantic Search</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+
+        .header p {
+            font-size: 1.1em;
+            opacity: 0.9;
+        }
+
+        .search-box {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+            margin-bottom: 30px;
+        }
+
+        .search-input-wrapper {
+            display: flex;
+            gap: 10px;
+        }
+
+        .search-input {
+            flex: 2;
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .search-select {
+            padding: 15px 20px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            background: white;
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+
+        .search-select:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .search-button {
+            padding: 15px 30px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .search-button:hover {
+            background: #5568d3;
+        }
+
+        .search-button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .results-container {
+            display: none;
+        }
+
+        .results-header {
+            color: white;
+            margin-bottom: 20px;
+            font-size: 1.1em;
+        }
+
+        .article-card {
+            background: white;
+            padding: 25px;
+            margin-bottom: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .article-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+        }
+
+        .article-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: start;
+            margin-bottom: 15px;
+        }
+
+        .article-title {
+            font-size: 1.3em;
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+
+        .article-link {
+            color: #667eea;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        .article-link:hover {
+            text-decoration: underline;
+        }
+
+        .article-meta {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .source-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.85em;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .source-vsd {
+            background: #ffeaa7;
+            color: #d63031;
+        }
+
+        .source-public {
+            background: #dfe6e9;
+            color: #2d3436;
+        }
+
+        .article-content {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 15px;
+        }
+
+        .relevance-score {
+            display: inline-block;
+            padding: 4px 10px;
+            background: #f0f0f0;
+            border-radius: 6px;
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .loading {
+            text-align: center;
+            color: white;
+            font-size: 1.1em;
+            padding: 20px;
+        }
+
+        .error {
+            background: #ff6b6b;
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2em;
+            }
+
+            .search-input-wrapper {
+                flex-direction: column;
+            }
+
+            .article-header {
+                flex-direction: column;
+            }
+
+            .article-meta {
+                flex-direction: column;
+                gap: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Gossip Semantic Search</h1>
+            <p>Recherchez dans les articles de VSD et Public</p>
+        </div>
+
+        <div class="search-box">
+            <div class="search-input-wrapper">
+                <input
+                    type="text"
+                    id="searchInput"
+                    class="search-input"
+                    placeholder="Rechercher un article..."
+                    autocomplete="off"
+                >
+                <select id="searchType" class="search-select">
+                    <option value="hybrid">Hybride</option>
+                    <option value="semantic">Sémantique</option>
+                    <option value="keyword">Mots-clés</option>
+                </select>
+                <button id="searchButton" class="search-button">Rechercher</button>
+            </div>
+        </div>
+
+        <div id="errorContainer"></div>
+        <div id="loadingContainer" class="loading" style="display: none;">
+            Recherche en cours...
+        </div>
+
+        <div id="resultsContainer" class="results-container"></div>
+    </div>
+
+    <script>
+        const searchInput = document.getElementById('searchInput');
+        const searchButton = document.getElementById('searchButton');
+        const searchType = document.getElementById('searchType');
+        const resultsContainer = document.getElementById('resultsContainer');
+        const loadingContainer = document.getElementById('loadingContainer');
+        const errorContainer = document.getElementById('errorContainer');
+
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                performSearch();
+            }
+        });
+
+        searchButton.addEventListener('click', performSearch);
+
+        async function performSearch() {
+            const query = searchInput.value.trim();
+
+            if (!query) {
+                showError('Veuillez entrer une recherche');
+                return;
+            }
+
+            clearError();
+            showLoading();
+            resultsContainer.style.display = 'none';
+
+            try {
+                const response = await fetch('/api/search', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        query: query,
+                        top_k: 10,
+                        search_type: searchType.value
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Erreur lors de la recherche');
+                }
+
+                const data = await response.json();
+                displayResults(data.results, query, data.cached, data.search_type);
+            } catch (error) {
+                showError('Une erreur est survenue lors de la recherche');
+            } finally {
+                hideLoading();
+            }
+        }
+
+        function displayResults(results, query, cached, searchTypeUsed) {
+            if (results.length === 0) {
+                resultsContainer.innerHTML = '<div class="results-header">Aucun résultat trouvé</div>';
+                resultsContainer.style.display = 'block';
+                return;
+            }
+
+            const searchTypeLabels = {
+                'hybrid': 'Hybride',
+                'semantic': 'Sémantique',
+                'keyword': 'Mots-clés'
+            };
+
+            const resultsHTML = results.map(article => `
+                <div class="article-card">
+                    <div class="article-header">
+                        <div>
+                            <h2 class="article-title">
+                                <a href="${article.url}" target="_blank" class="article-link">
+                                    ${escapeHtml(article.title)}
+                                </a>
+                            </h2>
+                        </div>
+                    </div>
+                    <div class="article-meta">
+                        <span class="meta-item">
+                            <span class="source-badge source-${article.source}">
+                                ${article.source.toUpperCase()}
+                            </span>
+                        </span>
+                        <span class="meta-item">📅 ${formatDate(article.published)}</span>
+                        <span class="meta-item">✍️ ${escapeHtml(article.author)}</span>
+                        <span class="relevance-score">
+                            Score: ${(article.score * 100).toFixed(1)}%
+                        </span>
+                    </div>
+                    <div class="article-content">
+                        ${truncateText(article.content, 250)}
+                    </div>
+                </div>
+            `).join('');
+
+            const cacheStatus = cached ? '⚡ Depuis le cache' : '🔍 Nouvelle recherche';
+            const searchTypeLabel = searchTypeLabels[searchTypeUsed] || searchTypeUsed;
+
+            resultsContainer.innerHTML = `
+                <div class="results-header">
+                    ${results.length} résultat${results.length > 1 ? 's' : ''} pour "${escapeHtml(query)}"
+                    <br>
+                    <small style="opacity: 0.8">${cacheStatus} • Type: ${searchTypeLabel}</small>
+                </div>
+                ${resultsHTML}
+            `;
+            resultsContainer.style.display = 'block';
+        }
+
+        function truncateText(text, maxLength) {
+            if (text.length <= maxLength) return escapeHtml(text);
+            return escapeHtml(text.substring(0, maxLength)) + '...';
+        }
+
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return date.toLocaleDateString('fr-FR', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showLoading() {
+            loadingContainer.style.display = 'block';
+            searchButton.disabled = true;
+        }
+
+        function hideLoading() {
+            loadingContainer.style.display = 'none';
+            searchButton.disabled = false;
+        }
+
+        function showError(message) {
+            errorContainer.innerHTML = `<div class="error">${message}</div>`;
+        }
+
+        function clearError() {
+            errorContainer.innerHTML = '';
+        }
+    </script>
+</body>
+</html>

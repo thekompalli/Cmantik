@@ -1,0 +1,51 @@
+graph TB
+    ENV[Configuration<br/>.env with API keys]
+
+    subgraph "Data Collection"
+        RSS[RSS Feeds] --> SCHEDULER[Background Scheduler<br/>Runs every 15 minutes]
+        SCHEDULER --> QUEUE[Task Queue<br/>Redis on Linux/Mac<br/>Direct on Windows]
+    end
+
+    subgraph "Processing"
+        QUEUE --> CHECK{Already<br/>exists?}
+        CHECK -->|No| EXTRACT[Extract content]
+        CHECK -->|Yes| SKIP[Skip]
+        EXTRACT --> EMBED[Generate embeddings]
+    end
+
+    subgraph "Storage"
+        EMBED --> DB[(SQLite<br/>Article data + full-text search)]
+        EMBED --> VECTORS[(ChromaDB<br/>Vector embeddings)]
+    end
+
+    subgraph "Search"
+        QUERY[User search] --> EMBED_Q[Embed query]
+        EMBED_Q --> SEMANTIC[Semantic search]
+        EMBED_Q --> KEYWORD[Keyword search]
+        
+        VECTORS --> SEMANTIC
+        DB --> KEYWORD
+        
+        SEMANTIC --> COMBINE[Combine results]
+        KEYWORD --> COMBINE
+        COMBINE --> RERANK[Rerank with Cohere]
+        RERANK --> RESULTS[Top results]
+    end
+
+    subgraph "Frontend"
+        RESULTS --> UI[Angular interface]
+        UI --> LINKUP[Linkup summarization]
+    end
+
+    ENV -.-> EMBED
+    ENV -.-> RERANK
+    ENV -.-> LINKUP
+
+    style ENV fill:#FFE4B5
+    style QUEUE fill:#87CEEB
+    style DB fill:#90EE90
+    style VECTORS fill:#90EE90
+    style COMBINE fill:#FFD700
+    style RERANK fill:#FF69B4
+    style LINKUP fill:#9370DB
+    style UI fill:#3EB3B3
